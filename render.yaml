@@ -1,0 +1,42 @@
+# Render Blueprint: creates the web service, PostgreSQL and Redis (Key Value) together.
+# Dashboard -> New -> Blueprint -> select this repository.
+databases:
+  - name: apiplatform-db
+    databaseName: apiplatform
+    user: apiplatform
+    plan: free            # free Postgres expires after 30 days; use basic-256mb or higher for real use
+
+services:
+  - type: keyvalue
+    name: apiplatform-redis
+    plan: free            # use "starter" or higher for persistence/production
+    maxmemoryPolicy: volatile-lru
+    ipAllowList: []       # internal connections only
+
+  - type: web
+    name: api-management-platform
+    runtime: docker
+    plan: free            # free instances sleep when idle; use "starter" for a gateway that must be always on
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: apiplatform-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: apiplatform-redis
+          property: connectionString
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: TRUST_PROXY
+        value: "1"
+      - key: ALLOW_PRIVATE_UPSTREAMS
+        value: "false"
+      - key: LOG_RETENTION_DAYS
+        value: "30"
